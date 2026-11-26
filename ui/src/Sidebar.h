@@ -14,8 +14,9 @@ class QListWidgetItem;
 class QStackedWidget;
 class QVBoxLayout;
 
-/// The library navigation rail: section list plus the context list of the
-/// active section (suras for the Quran, collections for the hadiths).
+/// The library navigation rail: brand, section list and the context list of
+/// the active section (suras for the Quran, collections for the hadiths).
+/// The structure mirrors the web version, drawn with stock Qt widgets.
 class Sidebar : public QWidget {
     Q_OBJECT
 public:
@@ -32,6 +33,7 @@ signals:
     void collectionActivated(const QString &id);
 
 private:
+    void buildBrand(QVBoxLayout *layout);
     void buildNavigation(QVBoxLayout *layout);
     void buildContext(QVBoxLayout *layout);
     void buildQuranPage();
@@ -52,11 +54,13 @@ private:
     QLineEdit *m_suraSearch = nullptr;
     QComboBox *m_nameMode = nullptr;
     QListWidget *m_suraList = nullptr;
+    QLabel *m_suraEmpty = nullptr;
     QLabel *m_suraCount = nullptr;
     QWidget *m_quranPage = nullptr;
 
     QLineEdit *m_bookSearch = nullptr;
     QListWidget *m_bookList = nullptr;
+    QLabel *m_bookEmpty = nullptr;
     QLabel *m_bookCount = nullptr;
     QWidget *m_hadithPage = nullptr;
     QWidget *m_emptyPage = nullptr;

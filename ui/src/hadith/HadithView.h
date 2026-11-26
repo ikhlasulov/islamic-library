@@ -1,8 +1,9 @@
 #pragma once
 
 #include "Common.h"
-#include "reader/ReaderDelegate.h"
+#include "reader/ReaderModel.h"
 
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QVector>
 #include <QWidget>
@@ -11,19 +12,17 @@ class DataStore;
 class QCheckBox;
 class QLabel;
 class QLineEdit;
-class QListView;
-class QListWidget;
-class QModelIndex;
 class QPushButton;
 class QStackedWidget;
 class QTimer;
-class QToolButton;
 class QVBoxLayout;
-class ReaderDetailPage;
+class QModelIndex;
 
 namespace Reader {
+class CardListView;
+class ChapterDelegate;
+class HadithCardDelegate;
 class Model;
-class Filter;
 } // namespace Reader
 
 class HadithView : public QWidget {
@@ -32,6 +31,7 @@ public:
     explicit HadithView(DataStore &data, QWidget *parent = nullptr);
 
     void showCollection(const QString &id);
+    void showOverview();
     void showChapter(int id);
     QString collectionId() const { return m_id; }
     void focusSearch();
@@ -43,56 +43,60 @@ signals:
 private:
     enum class BasePage { Overview, Chapter, All };
 
-    void buildHeader(QVBoxLayout *layout);
-    void buildPages(QVBoxLayout *layout);
+    void buildHeader(QVBoxLayout *root);
+    void buildOverviewPage();
+    void buildReaderPage();
     void loadPreferences();
     void updateHeader();
+    void rebuildView(bool resetVisible = true);
     void rebuildOverview();
-    void rebuildModel();
+    void rebuildReader(bool resetVisible);
     void openChapter(int id);
     void showAll();
     void backToOverview();
     void applySearch();
-    void openDetail(const QModelIndex &proxyIndex);
-    void copyCurrentRow();
-    void copyRow(const QJsonObject &row);
-    QList<QJsonObject> chapterRows(int id) const;
+    void openDetailIndex(const QModelIndex &index);
+    void ensureRows();
+    QVector<QJsonObject> chapterRows(int id) const;
+    QVector<QJsonObject> searchRows() const;
+    QVector<QJsonObject> visibleRows() const;
+    Reader::Row makeRow(const QJsonObject &row) const;
+    Reader::Row makeChapterRow(const QJsonObject &section) const;
+    int totalRowsForView() const;
     QString displayName() const;
-    QString detailHtml(const QJsonObject &row, const QString &collectionName) const;
-    QString copyText(const QJsonObject &row) const;
 
     DataStore &m_data;
     QString m_id;
     QJsonObject m_meta;
     QJsonObject m_collection;
-    QJsonObject m_detailRow;
+    QJsonArray m_sections;
     QVector<QJsonObject> m_rows;
-    QVector<QJsonObject> m_baseRows;
+    bool m_rowsLoaded = false;
+    bool m_hasRussian = false;
     int m_chapter = 0;
     BasePage m_basePage = BasePage::Overview;
     bool m_searchActive = false;
+    int m_visibleCount = 0;
+    int m_scrollPosition = 0;
 
-    QWidget *m_header = nullptr;
     QLabel *m_title = nullptr;
     QLabel *m_arabicTitle = nullptr;
     QLabel *m_metaLabel = nullptr;
-    QToolButton *m_back = nullptr;
     QCheckBox *m_showArabic = nullptr;
     QCheckBox *m_showRussian = nullptr;
     QPushButton *m_readAll = nullptr;
     QLineEdit *m_search = nullptr;
     QLabel *m_resultLabel = nullptr;
+    QStackedWidget *m_contentStack = nullptr;
 
-    QStackedWidget *m_pages = nullptr;
-    QListWidget *m_overview = nullptr;
-    QWidget *m_readerPage = nullptr;
-    QStackedWidget *m_readerStack = nullptr;
-    QListView *m_list = nullptr;
-    Ui::EmptyState *m_empty = nullptr;
-    ReaderDetailPage *m_detail = nullptr;
+    Reader::CardListView *m_chapterList = nullptr;
+    Reader::Model *m_chapterModel = nullptr;
+    Reader::ChapterDelegate *m_chapterDelegate = nullptr;
 
-    Reader::Model *m_model = nullptr;
-    Reader::Filter *m_proxy = nullptr;
-    ReaderDelegate *m_delegate = nullptr;
+    Reader::CardListView *m_readerList = nullptr;
+    Reader::Model *m_readerModel = nullptr;
+    Reader::HadithCardDelegate *m_readerDelegate = nullptr;
+    QLabel *m_readerSummary = nullptr;
+    QPushButton *m_loadMore = nullptr;
     QTimer *m_searchTimer = nullptr;
 };

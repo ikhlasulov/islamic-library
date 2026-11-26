@@ -1,19 +1,23 @@
 #pragma once
 
 #include <QFont>
+#include <QFrame>
 #include <QIcon>
 #include <QJsonObject>
 #include <QLabel>
+#include <QList>
 #include <QMargins>
+#include <QPixmap>
+#include <QPushButton>
+#include <QScrollArea>
 #include <QString>
 #include <QStringList>
 #include <QVector>
 #include <QWidget>
 
+class QGridLayout;
 class QLayout;
-class QPixmap;
-class QPushButton;
-class QTextBrowser;
+class QVBoxLayout;
 
 /// Shared, deliberately small presentation helpers.  Everything here uses
 /// stock Qt widgets and the system palette; no stylesheets and no bundled
@@ -67,11 +71,145 @@ QFont headingFont(int level);
 /// never treats an empty size list as a missing icon.
 QIcon icon(const QStringList &names, const QIcon &fallback = {});
 
+QFont monoFont(qreal scale = 0.85, bool bold = false);
+QFont italicFont(qreal scale = 1.0);
+
 QLabel *mutedLabel(const QString &text = {}, QWidget *parent = nullptr);
+QLabel *bodyLabel(const QString &text = {}, QWidget *parent = nullptr);
+QLabel *captionLabel(const QString &text, QWidget *parent = nullptr);
+QLabel *referenceLabel(const QString &text, QWidget *parent = nullptr);
+QLabel *arabicLabel(QWidget *parent = nullptr);
 void clearLayout(QLayout *layout);
 
-/// Consistent page margins for rich-text views.
-void setDocumentMargins(QTextBrowser *browser, int margin = Metrics::pageMargin());
+/// A native framed card.  Uses the system palette and QStyle frame so the
+/// Breeze/Union look stays in charge of borders and colours.
+class Card : public QFrame {
+    Q_OBJECT
+public:
+    explicit Card(QWidget *parent = nullptr);
+    QVBoxLayout *body() const { return m_body; }
+
+private:
+    QVBoxLayout *m_body = nullptr;
+};
+
+/// A push button that hosts rich card content (title, subtitle, badges).
+/// Uses QPushButton for native painting, focus and keyboard activation; the
+/// child labels are transparent to the mouse so the whole card is clickable.
+class CardButton : public QPushButton {
+public:
+    explicit CardButton(QWidget *parent = nullptr);
+    QVBoxLayout *body() const { return m_body; }
+
+private:
+    QVBoxLayout *m_body = nullptr;
+};
+
+/// Thin progress line with a visible system-coloured track.  QProgressBar's
+/// groove is invisible on some styles (white on white); this keeps the web
+/// version's clear "track + filled part" look using palette roles only.
+class ProgressBar : public QWidget {
+public:
+    explicit ProgressBar(QWidget *parent = nullptr);
+
+    void setRange(int minimum, int maximum);
+    void setValue(int value);
+    int value() const { return m_value; }
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+
+private:
+    int m_minimum = 0;
+    int m_maximum = 1;
+    int m_value = 0;
+};
+
+/// Responsive grid of cards/buttons: recomputes the column count from its
+/// own width, keeping the same native widgets as the rest of the window.
+class CardGrid : public QWidget {
+    Q_OBJECT
+public:
+    explicit CardGrid(QWidget *parent = nullptr);
+
+    void setMinimumCardWidth(int width);
+    void setMaximumColumns(int columns);
+    void addWidget(QWidget *widget);
+    void clearWidgets();
+    int count() const { return m_items.size(); }
+
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+
+private:
+    void relayout();
+    void scheduleRelayout();
+
+    QGridLayout *m_grid = nullptr;
+    QList<QWidget *> m_items;
+    int m_minimumCardWidth = 240;
+    int m_maximumColumns = 0;
+    bool m_relayoutPending = false;
+};
+
+/// Vertically scrolling page with the same generous margins and centred
+/// readable width as the web version.  Content goes into contentLayout().
+class ScrollPage : public QScrollArea {
+    Q_OBJECT
+public:
+    explicit ScrollPage(QWidget *parent = nullptr);
+
+    QVBoxLayout *contentLayout() const { return m_layout; }
+    QWidget *content() const { return m_content; }
+
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+
+private:
+    void updateContentWidth();
+
+    QWidget *m_content = nullptr;
+    QVBoxLayout *m_layout = nullptr;
+    int m_maximumWidth = 1120;
+};
+
+
+/// In-window modal overlay.  Covers the host window with a dimmed layer and
+/// a centred card, so details behave like the web dialogs instead of opening
+/// a separate top-level window.  Esc or a click outside the card closes it.
+class Overlay : public QWidget {
+    Q_OBJECT
+public:
+    explicit Overlay(QWidget *parent);
+
+    QVBoxLayout *panelLayout() const { return m_layout; }
+    QFrame *panel() const { return m_panel; }
+    void setPreferredPanelSize(const QSize &size);
+
+    void openOverlay();
+    void closeOverlay();
+
+signals:
+    void closed();
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+private:
+    void updatePanelGeometry();
+
+    QWidget *m_host = nullptr;
+    QFrame *m_panel = nullptr;
+    QVBoxLayout *m_layout = nullptr;
+    QSize m_preferred{760, 680};
+    QPixmap m_backdrop;
+    bool m_closing = false;
+};
+
 
 /// A label that keeps a pixmap scaled to its own size, preserving aspect.
 class ScaledImageLabel : public QLabel {
@@ -111,23 +249,6 @@ private:
     QLabel *m_title = nullptr;
     QLabel *m_text = nullptr;
     QPushButton *m_action = nullptr;
-};
-
-/// Centers a rich-text view at a readable line length instead of stretching
-/// it across the whole window.  The pane owns its child internally.
-class ReadingPane : public QWidget {
-    Q_OBJECT
-public:
-    explicit ReadingPane(QTextBrowser *browser, QWidget *parent = nullptr);
-
-    QSize sizeHint() const override;
-    QSize minimumSizeHint() const override;
-
-protected:
-    void resizeEvent(QResizeEvent *event) override;
-
-private:
-    QTextBrowser *m_browser = nullptr;
 };
 
 } // namespace Ui

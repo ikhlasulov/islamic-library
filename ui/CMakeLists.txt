@@ -59,16 +59,14 @@ set(UI_SOURCES
     src/MainWindow.h
     src/Sidebar.cpp
     src/Sidebar.h
+    src/reader/ReaderModel.cpp
+    src/reader/ReaderModel.h
+    src/reader/ReaderDelegates.cpp
+    src/reader/ReaderDelegates.h
     src/quran/QuranView.cpp
     src/quran/QuranView.h
     src/hadith/HadithView.cpp
     src/hadith/HadithView.h
-    src/reader/ReaderDelegate.cpp
-    src/reader/ReaderDelegate.h
-    src/reader/ReaderDetailPage.cpp
-    src/reader/ReaderDetailPage.h
-    src/reader/ReaderModel.cpp
-    src/reader/ReaderModel.h
     src/namaz/NamazView.cpp
     src/namaz/NamazView.h
     src/namaz/StepPlayer.cpp
@@ -158,5 +156,5 @@ if(BUILD_TESTING)
         BUILD_RPATH "${CORE_TARGET_DIR}/${CARGO_PROFILE};$ORIGIN/../lib")
     add_test(NAME islamic-library-ui-tests COMMAND islamic-library-ui-tests)
     set_tests_properties(islamic-library-ui-tests PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;ISLAMIC_LIBRARY_DATA_DIR=${PROJECT_ROOT}/assets/data;ISLAMIC_LIBRARY_CONFIG_DIR=${CMAKE_BINARY_DIR}/test-config")
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;ISLAMIC_LIBRARY_DATA_DIR=${PROJECT_ROOT}/assets/data;ISLAMIC_LIBRARY_CONFIG_DIR=${CMAKE_BINARY_DIR}/test-config;XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config")
 endif()

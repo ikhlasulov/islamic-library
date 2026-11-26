@@ -42,6 +42,15 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.2.0" date="2026-11-27">
+      <description>
+        <p>Interface rebuilt around the web layout: single navigation rail,
+        card-based Quran and hadith readers, in-window detail panels and a
+        reworked prayer player with styled prayer quotations.</p>
+        <p>Virtualised readers and lazy hadith loading make switching between
+        surahs, collections and chapters much faster.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-11-27">
       <description>
         <p>First public preview: Quran, hadith collections and prayer lessons

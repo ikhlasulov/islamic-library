@@ -14,17 +14,16 @@
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.85-000000?logo=rust" alt="Rust"/></a>
   <a href="https://www.qt.io/"><img src="https://img.shields.io/badge/Qt-6-41CD52?logo=qt&amp;logoColor=white" alt="Qt 6"/></a>
   <a href="https://www.linux.org/"><img src="https://img.shields.io/badge/Platform-Linux-FCC624?logo=linux&amp;logoColor=black" alt="Linux"/></a>
-  <img src="https://img.shields.io/badge/version-0.1.0-orange" alt="Version 0.1.0"/>
+  <img src="https://img.shields.io/badge/version-0.2.0-orange" alt="Version 0.2.0"/>
 </p>
 
 <p align="center">
   <a href="README.md">English</a> · <a href="README.ru.md">Русский</a>
 </p>
 
-> **Early preview (0.1.0).** The data core and the main workflows already
-> work, but the interface is still being reworked. Expect rough edges and
-> breaking changes before 1.0.0. The UI is currently in Russian; localisation
-> is planned.
+> **Preview (0.2.0).** The reading workflows and the native interface work.
+> Expect smaller rough edges and breaking changes before 1.0.0. The UI is
+> currently in Russian; localisation is planned.
 
 ## Overview
 
@@ -34,9 +33,10 @@ locally: no account, no telemetry and no network connection are required.
 
 The project is a native rewrite of the earlier Next.js/React web version. The
 data layer is written in Rust and exposed through a small C ABI; the frontend
-is Qt 6 Widgets. The interface deliberately uses the system Qt style, Breeze
-icons and system fonts, without custom QSS or hard-coded colours, so it follows
-the KDE Plasma look and feel.
+is Qt 6 Widgets. The interface keeps the web version's layout — one navigation
+rail, card-based readers, dialogs and responsive grids — but deliberately uses
+the system Qt style, Breeze icons and system fonts, without custom QSS or
+hard-coded colours, so it follows the KDE Plasma look and feel.
 
 <p align="center">
   <img src="README/quran.png" alt="Quran reader" width="900"/>
@@ -55,8 +55,9 @@ the KDE Plasma look and feel.
 - **Prayer** — six prayers, a step-by-step player with illustrations and
   keyboard navigation, wudu lessons, a gallery of prayer positions and an
   “About the prayer” section.
-- **Native desktop** — system Qt style and Breeze icons, menus, a toolbar, a
-  dockable sidebar, and saved window geometry and state.
+- **Native desktop** — system Qt style and Breeze icons, menus, a collapsible
+  navigation rail, native dialogs, responsive card grids and saved window
+  geometry.
 - **Offline and private** — all texts and images are local; the application
   does not use the network, accounts or telemetry.
 
@@ -172,4 +173,4 @@ rights of their respective owners.
 
 **Ikhlasulov** — [github.com/ikhlasulov](https://github.com/ikhlasulov)
 
-Bug reports, suggestions and help with the UI rework are welcome.
+Bug reports and suggestions are welcome.

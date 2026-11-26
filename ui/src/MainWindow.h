@@ -7,8 +7,9 @@
 #include <QMainWindow>
 
 class QAction;
-class QDockWidget;
+class QLabel;
 class QStackedWidget;
+class QToolButton;
 class Sidebar;
 class QuranView;
 class HadithView;
@@ -32,7 +33,6 @@ protected:
 private:
     void buildActions();
     void buildMenus();
-    void buildToolBar();
     void buildCentral();
     void connectViews();
     void restoreState();
@@ -40,18 +40,20 @@ private:
     void switchSection(Section section);
     void focusSearch();
     void updateSectionTitle();
+    void setSidebarVisible(bool visible);
     void showAbout();
 
     Core m_core;
     DataStore m_data;
 
-    QDockWidget *m_dock = nullptr;
     Sidebar *m_sidebar = nullptr;
     QStackedWidget *m_stack = nullptr;
     QuranView *m_quran = nullptr;
     HadithView *m_hadith = nullptr;
     NamazView *m_namaz = nullptr;
 
+    QLabel *m_headerTitle = nullptr;
+    QToolButton *m_sidebarToggle = nullptr;
     QAction *m_toggleSidebar = nullptr;
     QAction *m_find = nullptr;
 

@@ -1,11 +1,9 @@
 #pragma once
 
 #include "Common.h"
-#include "reader/ReaderDelegate.h"
+#include "reader/ReaderModel.h"
 
-#include <QJsonArray>
 #include <QJsonObject>
-#include <QModelIndex>
 #include <QVector>
 #include <QWidget>
 
@@ -14,16 +12,16 @@ class QAction;
 class QComboBox;
 class QLabel;
 class QLineEdit;
-class QListView;
+class QPushButton;
 class QStackedWidget;
 class QToolButton;
 class QVBoxLayout;
-class ReaderDelegate;
-class ReaderDetailPage;
+class QModelIndex;
 
 namespace Reader {
-class Model;
-class Filter;
+enum class Action;
+class AyatCardDelegate;
+class CardListView;
 } // namespace Reader
 
 class QuranView : public QWidget {
@@ -40,25 +38,28 @@ signals:
     void statusMessage(const QString &message);
 
 private:
-    void buildHeader(QVBoxLayout *layout);
-    void buildPages(QVBoxLayout *layout);
+    void buildHeader(QVBoxLayout *root);
     void loadPreferences();
     void updateHeader();
-    void rebuildRows();
-    void applyFilter(bool resetScroll);
+    void rebuildModel(bool resetVisible);
+    void updateResultLabel();
+    void updateBar();
     void setTranslation(const QString &id);
-    void openDetail(const QModelIndex &proxyIndex);
-    void copyCurrentAyat();
-    void copyAyat(const QJsonObject &ayat);
+    void openDetail(const QJsonObject &ayat);
+    void copyRow(const Reader::Row &row);
+    void copyIndex(const QModelIndex &index);
+    void toggleRow(const QModelIndex &index, Reader::Action action);
     QJsonObject ayatByNumber(int number) const;
-    QString detailHtml(const QJsonObject &ayat, int suraNumber,
-                       const QJsonObject &suraMeta) const;
+    Reader::Row makeRow(const QJsonObject &ayat, int index) const;
+    QString referenceText(int number) const;
 
     DataStore &m_data;
     QJsonObject m_sura;
     QJsonObject m_meta;
-    QJsonObject m_detailAyat;
+    QVector<QJsonObject> m_ayats;
+    QVector<Reader::Row> m_filtered;
     int m_suraNumber = 1;
+    int m_visibleCount = 0;
 
     QWidget *m_header = nullptr;
     QLabel *m_title = nullptr;
@@ -71,15 +72,14 @@ private:
     QLineEdit *m_search = nullptr;
     QToolButton *m_settings = nullptr;
 
-    QStackedWidget *m_pages = nullptr;
-    QStackedWidget *m_readerStack = nullptr;
-    QListView *m_list = nullptr;
+    QStackedWidget *m_listStack = nullptr;
+    Reader::CardListView *m_list = nullptr;
     Ui::EmptyState *m_empty = nullptr;
-    ReaderDetailPage *m_detail = nullptr;
-
     Reader::Model *m_model = nullptr;
-    Reader::Filter *m_proxy = nullptr;
-    ReaderDelegate *m_delegate = nullptr;
+    Reader::AyatCardDelegate *m_delegate = nullptr;
+    QPushButton *m_loadMore = nullptr;
+    QPushButton *m_bottomPrevious = nullptr;
+    QPushButton *m_bottomNext = nullptr;
 
     QAction *m_showArabic = nullptr;
     QAction *m_showTranslit = nullptr;

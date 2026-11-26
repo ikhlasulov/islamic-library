@@ -10,17 +10,20 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QCoreApplication>
-#include <QDockWidget>
+#include <QFrame>
+#include <QHBoxLayout>
 #include <QIcon>
+#include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QSettings>
+#include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QStatusBar>
 #include <QStyle>
 #include <QTimer>
-#include <QToolBar>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), m_data(m_core) {
@@ -28,7 +31,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), m_data(m_core) {
     setWindowIcon(QIcon(QStringLiteral(":/assets/app.png")));
     setMinimumSize(Ui::Metrics::gridUnit() * 44, Ui::Metrics::gridUnit() * 30);
     resize(Ui::Metrics::gridUnit() * 66, Ui::Metrics::gridUnit() * 43);
-    setDockNestingEnabled(false);
 
     const QString dataDir = DataStore::findDataDir();
     const bool ok = !dataDir.isEmpty()
@@ -61,7 +63,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), m_data(m_core) {
     buildActions();
     buildCentral();
     buildMenus();
-    buildToolBar();
     connectViews();
     restoreState();
 
@@ -107,6 +108,15 @@ void MainWindow::buildActions() {
     m_find->setShortcut(QKeySequence::Find);
     m_find->setIcon(Ui::icon({QStringLiteral("edit-find")},
                              QApplication::style()->standardIcon(QStyle::SP_FileDialogContentsView)));
+
+    m_toggleSidebar = new QAction(tr("Панель навигации"), this);
+    m_toggleSidebar->setCheckable(true);
+    m_toggleSidebar->setChecked(true);
+    m_toggleSidebar->setShortcut(QKeySequence(QStringLiteral("Ctrl+B")));
+    m_toggleSidebar->setIcon(
+        Ui::icon({QStringLiteral("view-split-left-right")},
+                 QApplication::style()->standardIcon(QStyle::SP_FileDialogDetailedView)));
+    connect(m_toggleSidebar, &QAction::toggled, this, &MainWindow::setSidebarVisible);
 }
 
 void MainWindow::buildMenus() {
@@ -157,47 +167,69 @@ void MainWindow::buildMenus() {
     connect(m_find, &QAction::triggered, this, &MainWindow::focusSearch);
 }
 
-void MainWindow::buildToolBar() {
-    auto *toolbar = addToolBar(tr("Основная панель"));
-    toolbar->setObjectName(QStringLiteral("mainToolBar"));
-    toolbar->setMovable(false);
-    toolbar->setFloatable(false);
-    toolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    toolbar->setIconSize(QSize(QApplication::style()->pixelMetric(QStyle::PM_ToolBarIconSize),
-                               QApplication::style()->pixelMetric(QStyle::PM_ToolBarIconSize)));
-    toolbar->addAction(m_toggleSidebar);
-    toolbar->addSeparator();
-
-    auto *spacer = new QWidget(this);
-    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    toolbar->addWidget(spacer);
-    toolbar->addAction(m_find);
-}
-
 void MainWindow::buildCentral() {
-    m_stack = new QStackedWidget(this);
+    auto *central = new QWidget(this);
+    auto *root = new QHBoxLayout(central);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
+
+    m_sidebar = new Sidebar(m_data, central);
+    m_sidebar->setFixedWidth(qMax(228, Ui::Metrics::gridUnit() * 13));
+    root->addWidget(m_sidebar);
+
+    auto *divider = new QFrame(central);
+    divider->setFrameShape(QFrame::VLine);
+    divider->setFrameShadow(QFrame::Sunken);
+    root->addWidget(divider);
+    divider->setObjectName(QStringLiteral("sidebarDivider"));
+
+    auto *column = new QWidget(central);
+    auto *columnLayout = new QVBoxLayout(column);
+    columnLayout->setContentsMargins(0, 0, 0, 0);
+    columnLayout->setSpacing(0);
+
+    auto *header = new QWidget(column);
+    header->setObjectName(QStringLiteral("sectionHeader"));
+    auto *headerLayout = new QHBoxLayout(header);
+    headerLayout->setContentsMargins(Ui::Metrics::smallSpacing(), Ui::Metrics::smallSpacing(),
+                                     Ui::Metrics::mediumSpacing(), Ui::Metrics::smallSpacing());
+    headerLayout->setSpacing(Ui::Metrics::smallSpacing());
+
+    m_sidebarToggle = new QToolButton(header);
+    m_sidebarToggle->setDefaultAction(m_toggleSidebar);
+    m_sidebarToggle->setAutoRaise(true);
+    m_sidebarToggle->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    m_sidebarToggle->setIconSize(QSize(18, 18));
+    headerLayout->addWidget(m_sidebarToggle);
+
+    m_headerTitle = new QLabel(tr("Коран"), header);
+    m_headerTitle->setFont(Ui::scaledFont(m_headerTitle->font(), 1.0, true));
+    headerLayout->addWidget(m_headerTitle);
+    headerLayout->addStretch(1);
+    columnLayout->addWidget(header);
+
+    auto *line = new QFrame(column);
+    line->setFrameShape(QFrame::HLine);
+    line->setFrameShadow(QFrame::Sunken);
+    columnLayout->addWidget(line);
+
+    m_stack = new QStackedWidget(column);
     m_quran = new QuranView(m_data, m_stack);
     m_hadith = new HadithView(m_data, m_stack);
     m_namaz = new NamazView(m_data, m_stack);
     m_stack->addWidget(m_quran);
     m_stack->addWidget(m_hadith);
     m_stack->addWidget(m_namaz);
-    setCentralWidget(m_stack);
+    columnLayout->addWidget(m_stack, 1);
 
-    m_sidebar = new Sidebar(m_data, this);
-    m_dock = new QDockWidget(tr("Навигация"), this);
-    m_dock->setObjectName(QStringLiteral("navigationDock"));
-    m_dock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
-    m_dock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetClosable);
-    m_dock->setWidget(m_sidebar);
-    addDockWidget(Qt::LeftDockWidgetArea, m_dock);
-    resizeDocks({m_dock}, {Ui::Metrics::gridUnit() * 14}, Qt::Horizontal);
-
-    m_toggleSidebar = m_dock->toggleViewAction();
-    m_toggleSidebar->setText(tr("Панель навигации"));
-    m_toggleSidebar->setIcon(Ui::icon({QStringLiteral("view-split-left-right")},
-                                      QApplication::style()->standardIcon(QStyle::SP_FileDialogDetailedView)));
-    m_toggleSidebar->setShortcut(QKeySequence(QStringLiteral("Ctrl+B")));
+    root->addWidget(column, 1);
+    setCentralWidget(central);
+    statusBar()->setSizeGripEnabled(true);
+    statusBar()->hide();
+    connect(statusBar(), &QStatusBar::messageChanged, statusBar(),
+            [this](const QString &message) {
+                statusBar()->setVisible(!message.isEmpty());
+            });
 }
 
 void MainWindow::connectViews() {
@@ -248,6 +280,8 @@ void MainWindow::switchSection(Section section) {
     case Section::Hadith:
         if (m_hadith->collectionId() != m_activeCollection) {
             m_hadith->showCollection(m_activeCollection);
+        } else {
+            m_hadith->showOverview();
         }
         m_stack->setCurrentWidget(m_hadith);
         m_sidebar->setActiveCollection(m_activeCollection);
@@ -281,21 +315,31 @@ void MainWindow::updateSectionTitle() {
     case Section::Hadith:
         title = tr("Хадисы");
         break;
-    case Section::NamazPrayers:
+    default:
         title = tr("Намаз");
         break;
-    case Section::NamazTaharat:
-        title = tr("Омовение");
-        break;
-    case Section::NamazPositions:
-        title = tr("Позы намаза");
-        break;
-    case Section::NamazAbout:
-        title = tr("О намазе");
-        break;
     }
+    m_headerTitle->setText(title);
     m_find->setEnabled(m_section == Section::Quran || m_section == Section::Hadith);
-    setWindowTitle(tr("%1 — Исламская библиотека").arg(title));
+    setWindowTitle(tr("%1 · Исламская библиотека").arg(title));
+    m_toggleSidebar->setText(!m_sidebar->isHidden() ? tr("Скрыть панель")
+                                                   : tr("Показать панель"));
+    m_toggleSidebar->setToolTip(m_toggleSidebar->text());
+}
+
+void MainWindow::setSidebarVisible(bool visible) {
+    if (m_sidebar) {
+        m_sidebar->setVisible(visible);
+    }
+    if (auto *divider = findChild<QFrame *>(QStringLiteral("sidebarDivider"))) {
+        divider->setVisible(visible);
+    }
+    if (m_toggleSidebar) {
+        const QSignalBlocker blocker(m_toggleSidebar);
+        m_toggleSidebar->setChecked(visible);
+        m_toggleSidebar->setText(visible ? tr("Скрыть панель") : tr("Показать панель"));
+        m_toggleSidebar->setToolTip(m_toggleSidebar->text());
+    }
 }
 
 void MainWindow::focusSearch() {
@@ -318,20 +362,16 @@ void MainWindow::restoreState() {
     if (!geometry.isEmpty()) {
         restoreGeometry(geometry);
     }
-    const QByteArray state = settings.value(QStringLiteral("window/state")).toByteArray();
-    if (!state.isEmpty()) {
-        QMainWindow::restoreState(state);
-    } else {
-        const bool sidebarVisible =
-            settings.value(QStringLiteral("window/sidebarVisible"), true).toBool();
-        m_dock->setVisible(sidebarVisible);
-    }
+    const bool sidebarVisible =
+        settings.value(QStringLiteral("window/sidebarVisible"), true).toBool();
+    m_toggleSidebar->setChecked(sidebarVisible);
+    setSidebarVisible(sidebarVisible);
 }
 
 void MainWindow::saveState() {
     QSettings settings;
     settings.setValue(QStringLiteral("window/geometry"), saveGeometry());
-    settings.setValue(QStringLiteral("window/state"), QMainWindow::saveState());
+    settings.setValue(QStringLiteral("window/sidebarVisible"), !m_sidebar->isHidden());
 }
 
 void MainWindow::closeEvent(QCloseEvent *event) {

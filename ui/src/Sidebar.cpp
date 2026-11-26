@@ -1,6 +1,5 @@
 #include "Sidebar.h"
 
-
 #include "Common.h"
 #include "DataStore.h"
 
@@ -15,67 +14,275 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QPainter>
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QStyle>
+#include <QStyleOptionViewItem>
+#include <QStyledItemDelegate>
 #include <QVBoxLayout>
 
 namespace {
+
+enum SidebarRole {
+    IdRole = Qt::UserRole + 1,
+    NameRole,
+    SubtitleRole,
+    CountRole,
+    SearchRole,
+    ArabicRole,
+};
 
 QString valueOr(const QJsonObject &object, const char *key, const QString &fallback = {}) {
     const auto value = object.value(QLatin1String(key));
     return value.isString() ? value.toString() : fallback;
 }
 
-QLabel *captionLabel(const QString &text, QWidget *parent) {
-    auto *label = new QLabel(text, parent);
-    label->setFont(Ui::scaledFont(label->font(), 0.9, true));
-    label->setForegroundRole(QPalette::PlaceholderText);
-    return label;
+class SuraDelegate : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    QSize sizeHint(const QStyleOptionViewItem &option,
+                   const QModelIndex &index) const override {
+        Q_UNUSED(option);
+        Q_UNUSED(index);
+        const int line = qMax(QFontMetrics(QApplication::font()).height(),
+                              QFontMetrics(Ui::arabicFont(1.1)).height());
+        return {220, line + 2 * Ui::Metrics::smallSpacing() + 8};
+    }
+
+    void paint(QPainter *painter, const QStyleOptionViewItem &option,
+               const QModelIndex &index) const override {
+        QStyleOptionViewItem opt(option);
+        initStyleOption(&opt, index);
+        opt.text.clear();
+        QStyle *style = opt.widget ? opt.widget->style() : QApplication::style();
+        style->drawPrimitive(QStyle::PE_PanelItemViewItem, &opt, painter, opt.widget);
+
+        const bool selected = option.state & QStyle::State_Selected;
+        const bool arabic = index.data(ArabicRole).toBool();
+        const QColor textColor = selected
+                                     ? option.palette.color(QPalette::HighlightedText)
+                                     : option.palette.color(QPalette::Text);
+        const QColor mutedColor = selected
+                                      ? option.palette.color(QPalette::HighlightedText)
+                                      : option.palette.color(QPalette::PlaceholderText);
+
+        const int pad = Ui::Metrics::smallSpacing();
+        const QRect content = option.rect.adjusted(pad, 2, -pad, -2);
+
+        const QFont numberFont = Ui::monoFont(0.82);
+        const QFontMetrics numberMetrics(numberFont);
+        const int numberWidth = numberMetrics.horizontalAdvance(QStringLiteral("000")) + 8;
+
+        const QFont countFont = Ui::monoFont(0.78);
+        const QFontMetrics countMetrics(countFont);
+        const QString countText = index.data(CountRole).toString();
+        const int countWidth = countMetrics.horizontalAdvance(countText) + 12;
+
+        const QRect numberRect(content.left(), content.top(), numberWidth,
+                               content.height());
+        painter->save();
+        painter->setFont(numberFont);
+        painter->setPen(mutedColor);
+        painter->drawText(numberRect, Qt::AlignRight | Qt::AlignVCenter,
+                          QStringLiteral("%1").arg(index.data(IdRole).toInt(), 3, 10,
+                                                   QLatin1Char('0')));
+
+        const int gap = Ui::Metrics::smallSpacing();
+        const QRect nameRect(content.left() + numberWidth + gap, content.top(),
+                             qMax(0, content.width() - numberWidth - countWidth
+                                          - 2 * gap),
+                             content.height());
+        QFont nameFont = arabic ? Ui::arabicFont(1.12) : QApplication::font();
+        const QFontMetrics nameMetrics(nameFont);
+        const QString name = nameMetrics.elidedText(
+            index.data(NameRole).toString(), Qt::ElideRight, nameRect.width());
+        painter->setFont(nameFont);
+        painter->setPen(textColor);
+        painter->drawText(nameRect,
+                          (arabic ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignVCenter,
+                          name);
+
+        const QRect badgeRect(content.right() - countWidth, content.center().y() - 9,
+                              countWidth, 18);
+        QColor badgeColor = selected ? option.palette.color(QPalette::Highlight)
+                                     : option.palette.color(QPalette::Button);
+        if (selected) {
+            badgeColor = badgeColor.lighter(125);
+        }
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(badgeColor);
+        painter->drawRoundedRect(badgeRect, 4, 4);
+        painter->setFont(countFont);
+        painter->setPen(mutedColor);
+        painter->drawText(badgeRect, Qt::AlignCenter, countText);
+        painter->restore();
+    }
+};
+
+class BookDelegate : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    QSize sizeHint(const QStyleOptionViewItem &option,
+                   const QModelIndex &index) const override {
+        Q_UNUSED(option);
+        Q_UNUSED(index);
+        const int line = QFontMetrics(QApplication::font()).height();
+        return {220, 2 * line + 2 * Ui::Metrics::smallSpacing() + 10};
+    }
+
+    void paint(QPainter *painter, const QStyleOptionViewItem &option,
+               const QModelIndex &index) const override {
+        QStyleOptionViewItem opt(option);
+        initStyleOption(&opt, index);
+        opt.text.clear();
+        QStyle *style = opt.widget ? opt.widget->style() : QApplication::style();
+        style->drawPrimitive(QStyle::PE_PanelItemViewItem, &opt, painter, opt.widget);
+
+        const bool selected = option.state & QStyle::State_Selected;
+        const QColor textColor = selected
+                                     ? option.palette.color(QPalette::HighlightedText)
+                                     : option.palette.color(QPalette::Text);
+        const QColor mutedColor = selected
+                                      ? option.palette.color(QPalette::HighlightedText)
+                                      : option.palette.color(QPalette::PlaceholderText);
+
+        const int pad = Ui::Metrics::smallSpacing();
+        const QRect content = option.rect.adjusted(pad, 4, -pad, -4);
+        const int line = QFontMetrics(QApplication::font()).height();
+        const QFont countFont = Ui::monoFont(0.78);
+        const QFontMetrics countMetrics(countFont);
+        const QString countText = index.data(CountRole).toString();
+        const int countWidth = countMetrics.horizontalAdvance(countText) + 12;
+
+        QFont nameFont = QApplication::font();
+        nameFont.setWeight(QFont::DemiBold);
+        const QFontMetrics nameMetrics(nameFont);
+        const QRect nameRect(content.left(), content.top(),
+                             qMax(0, content.width() - countWidth - 8), line);
+        painter->save();
+        painter->setFont(nameFont);
+        painter->setPen(textColor);
+        painter->drawText(nameRect, Qt::AlignLeft | Qt::AlignVCenter,
+                          nameMetrics.elidedText(index.data(NameRole).toString(),
+                                                 Qt::ElideRight, nameRect.width()));
+
+        const QRect badgeRect(content.right() - countWidth, content.top() + (line - 18) / 2,
+                              countWidth, 18);
+        QColor badgeColor = selected ? option.palette.color(QPalette::Highlight)
+                                     : option.palette.color(QPalette::Button);
+        if (selected) {
+            badgeColor = badgeColor.lighter(125);
+        }
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(badgeColor);
+        painter->drawRoundedRect(badgeRect, 4, 4);
+        painter->setFont(countFont);
+        painter->setPen(mutedColor);
+        painter->drawText(badgeRect, Qt::AlignCenter, countText);
+
+        painter->setFont(Ui::scaledFont(QApplication::font(), 0.9));
+        painter->setPen(mutedColor);
+        const QRect subtitleRect(content.left(), content.top() + line + 2,
+                                 content.width(), line);
+        painter->drawText(
+            subtitleRect, Qt::AlignLeft | Qt::AlignVCenter,
+            QFontMetrics(painter->font())
+                .elidedText(index.data(SubtitleRole).toString(), Qt::ElideRight,
+                            subtitleRect.width()));
+        painter->restore();
+    }
+};
+
+void useSidebarBackground(QListWidget *list) {
+    list->setBackgroundRole(QPalette::Window);
+    list->viewport()->setBackgroundRole(QPalette::Window);
+    list->viewport()->setAutoFillBackground(true);
+}
+
+QLineEdit *railSearch(QWidget *parent, const QString &placeholder,
+                      const QString &accessibleName) {
+    auto *edit = new QLineEdit(parent);
+    edit->setPlaceholderText(placeholder);
+    edit->setAccessibleName(accessibleName);
+    edit->setClearButtonEnabled(true);
+    edit->addAction(Ui::icon({QStringLiteral("edit-find")},
+                             QApplication::style()->standardIcon(QStyle::SP_FileDialogContentsView)),
+                    QLineEdit::LeadingPosition);
+    return edit;
 }
 
 } // namespace
 
 Sidebar::Sidebar(DataStore &data, QWidget *parent) : QWidget(parent), m_data(data) {
     setMinimumWidth(Ui::Metrics::gridUnit() * 12);
-    setMaximumWidth(Ui::Metrics::gridUnit() * 20);
+    setMaximumWidth(Ui::Metrics::gridUnit() * 18);
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
 
+    buildBrand(layout);
     buildNavigation(layout);
     buildContext(layout);
 }
 
+void Sidebar::buildBrand(QVBoxLayout *layout) {
+    auto *brand = new QWidget(this);
+    auto *brandLayout = new QVBoxLayout(brand);
+    brandLayout->setContentsMargins(Ui::Metrics::pageMargin(), Ui::Metrics::mediumSpacing(),
+                                    Ui::Metrics::pageMargin(), Ui::Metrics::mediumSpacing());
+    brandLayout->setSpacing(0);
+
+    auto *title = new QLabel(tr("Исламская библиотека"), brand);
+    QFont titleFont = Ui::scaledFont(title->font(), 1.05, true);
+    title->setFont(titleFont);
+    title->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    brandLayout->addWidget(title);
+
+    auto *subtitle = Ui::mutedLabel(tr("Коран · Хадисы · Намаз"), brand);
+    subtitle->setFont(Ui::scaledFont(subtitle->font(), 0.9));
+    brandLayout->addWidget(subtitle);
+    layout->addWidget(brand);
+
+    auto *line = new QFrame(this);
+    line->setFrameShape(QFrame::HLine);
+    line->setFrameShadow(QFrame::Sunken);
+    layout->addWidget(line);
+}
+
 void Sidebar::addSectionItem(const QString &title) {
-    auto *item = new QListWidgetItem(title, m_nav);
+    auto *item = new QListWidgetItem(title.toUpper(), m_nav);
     item->setFlags(Qt::NoItemFlags);
-    item->setFont(Ui::scaledFont(m_nav->font(), 0.9, true));
+    item->setFont(Ui::scaledFont(m_nav->font(), 0.78, true));
     item->setForeground(QBrush(QApplication::palette().color(QPalette::PlaceholderText)));
-    item->setData(Qt::UserRole, -1);
+    item->setData(IdRole, QString());
     item->setSizeHint(QSize(0, QFontMetrics(item->font()).height()
-                                  + 2 * Ui::Metrics::smallSpacing()));
+                                  + 2 * Ui::Metrics::smallSpacing() + 4));
+    item->setTextAlignment(Qt::AlignLeft | Qt::AlignBottom);
 }
 
 void Sidebar::addNavigationItem(const QString &title, Section section,
                                 const QIcon &sectionIcon) {
     auto *item = new QListWidgetItem(sectionIcon, title, m_nav);
-    item->setData(Qt::UserRole, static_cast<int>(section));
+    item->setData(IdRole, QString::number(static_cast<int>(section)));
     item->setSizeHint(QSize(0, QFontMetrics(m_nav->font()).height()
-                                  + 2 * Ui::Metrics::mediumSpacing()));
+                                  + 2 * Ui::Metrics::smallSpacing() + 6));
 }
 
 void Sidebar::buildNavigation(QVBoxLayout *layout) {
     m_nav = new QListWidget(this);
     m_nav->setFrameShape(QFrame::NoFrame);
     m_nav->setSelectionMode(QAbstractItemView::SingleSelection);
-    m_nav->setUniformItemSizes(false);
-    m_nav->setIconSize(QSize(22, 22));
+    m_nav->setUniformItemSizes(true);
+    m_nav->setIconSize(QSize(16, 16));
     m_nav->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_nav->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_nav->setAccessibleName(tr("Разделы библиотеки"));
     m_nav->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     m_nav->setContentsMargins(0, Ui::Metrics::smallSpacing(), 0, Ui::Metrics::smallSpacing());
+    useSidebarBackground(m_nav);
 
     addSectionItem(tr("Библиотека"));
     addNavigationItem(tr("Коран"), Section::Quran,
@@ -104,13 +311,18 @@ void Sidebar::buildNavigation(QVBoxLayout *layout) {
                 if (m_updating || !current) {
                     return;
                 }
-                const QVariant data = current->data(Qt::UserRole);
-                if (!data.isValid() || data.toInt() < 0) {
+                const QString id = current->data(IdRole).toString();
+                if (id.isEmpty()) {
                     return;
                 }
-                emit sectionActivated(static_cast<Section>(data.toInt()));
+                emit sectionActivated(static_cast<Section>(id.toInt()));
             });
     layout->addWidget(m_nav);
+
+    auto *line = new QFrame(this);
+    line->setFrameShape(QFrame::HLine);
+    line->setFrameShadow(QFrame::Sunken);
+    layout->addWidget(line);
 }
 
 void Sidebar::buildContext(QVBoxLayout *layout) {
@@ -135,19 +347,18 @@ void Sidebar::buildQuranPage() {
                                Ui::Metrics::pageMargin(), Ui::Metrics::smallSpacing());
     layout->setSpacing(Ui::Metrics::smallSpacing());
 
-    layout->addWidget(captionLabel(tr("Суры"), m_quranPage));
+    auto *caption = Ui::captionLabel(tr("Суры"), m_quranPage);
+    layout->addWidget(caption);
 
-    m_suraSearch = new QLineEdit(m_quranPage);
-    m_suraSearch->setPlaceholderText(tr("Поиск суры"));
-    m_suraSearch->setClearButtonEnabled(true);
-    m_suraSearch->setAccessibleName(tr("Поиск суры"));
+    m_suraSearch = railSearch(m_quranPage, tr("Название или номер…"),
+                              tr("Поиск суры"));
     layout->addWidget(m_suraSearch);
 
     m_nameMode = new QComboBox(m_quranPage);
     m_nameMode->addItem(tr("По-русски"));
     m_nameMode->addItem(tr("Транслитерация"));
     m_nameMode->addItem(tr("По-арабски"));
-    m_nameMode->setAccessibleName(tr("Отображение названий сур"));
+    m_nameMode->setAccessibleName(tr("Отображать название"));
     const QString storedMode = m_data.pref(QStringLiteral("qo_suralisttype"),
                                            QStringLiteral("russian"));
     m_nameMode->setCurrentIndex(storedMode == QLatin1String("arabic")      ? 2
@@ -156,12 +367,22 @@ void Sidebar::buildQuranPage() {
     layout->addWidget(m_nameMode);
 
     m_suraList = new QListWidget(m_quranPage);
+    m_suraList->setObjectName(QStringLiteral("suraRail"));
     m_suraList->setFrameShape(QFrame::NoFrame);
     m_suraList->setSelectionMode(QAbstractItemView::SingleSelection);
-    m_suraList->setUniformItemSizes(false);
+    m_suraList->setUniformItemSizes(true);
     m_suraList->setAlternatingRowColors(false);
-    m_suraList->setAccessibleName(tr("Список сур"));
+    m_suraList->setItemDelegate(new SuraDelegate(m_suraList));
+    m_suraList->setAccessibleName(tr("Суры Корана"));
+    m_suraList->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_suraList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    useSidebarBackground(m_suraList);
     layout->addWidget(m_suraList, 1);
+
+    m_suraEmpty = Ui::mutedLabel(tr("Ничего не найдено"), m_quranPage);
+    m_suraEmpty->setAlignment(Qt::AlignCenter);
+    m_suraEmpty->setVisible(false);
+    layout->addWidget(m_suraEmpty, 1);
 
     m_suraCount = Ui::mutedLabel({}, m_quranPage);
     m_suraCount->setFont(Ui::scaledFont(m_suraCount->font(), 0.85));
@@ -173,7 +394,7 @@ void Sidebar::buildQuranPage() {
             return;
         }
         const int selected = m_suraList->currentItem()
-                                 ? m_suraList->currentItem()->data(Qt::UserRole).toInt()
+                                 ? m_suraList->currentItem()->data(IdRole).toInt()
                                  : 1;
         m_data.setPref(QStringLiteral("qo_suralisttype"),
                        index == 2 ? QStringLiteral("arabic")
@@ -189,7 +410,7 @@ void Sidebar::buildQuranPage() {
                 if (m_updating || !current) {
                     return;
                 }
-                const int number = current->data(Qt::UserRole).toInt();
+                const int number = current->data(IdRole).toInt();
                 if (number > 0) {
                     emit suraActivated(number);
                 }
@@ -204,21 +425,30 @@ void Sidebar::buildHadithPage() {
                                Ui::Metrics::pageMargin(), Ui::Metrics::smallSpacing());
     layout->setSpacing(Ui::Metrics::smallSpacing());
 
-    layout->addWidget(captionLabel(tr("Сборники"), m_hadithPage));
+    auto *caption = Ui::captionLabel(tr("Сборники"), m_hadithPage);
+    layout->addWidget(caption);
 
-    m_bookSearch = new QLineEdit(m_hadithPage);
-    m_bookSearch->setPlaceholderText(tr("Поиск сборника"));
-    m_bookSearch->setClearButtonEnabled(true);
-    m_bookSearch->setAccessibleName(tr("Поиск сборника"));
+    m_bookSearch = railSearch(m_hadithPage, tr("Название или автор…"),
+                              tr("Поиск сборника"));
     layout->addWidget(m_bookSearch);
 
     m_bookList = new QListWidget(m_hadithPage);
+    m_bookList->setObjectName(QStringLiteral("bookRail"));
     m_bookList->setFrameShape(QFrame::NoFrame);
     m_bookList->setSelectionMode(QAbstractItemView::SingleSelection);
     m_bookList->setUniformItemSizes(true);
-    m_bookList->setWordWrap(false);
-    m_bookList->setAccessibleName(tr("Список сборников"));
+    m_bookList->setAlternatingRowColors(false);
+    m_bookList->setItemDelegate(new BookDelegate(m_bookList));
+    m_bookList->setAccessibleName(tr("Сборники хадисов"));
+    m_bookList->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_bookList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    useSidebarBackground(m_bookList);
     layout->addWidget(m_bookList, 1);
+
+    m_bookEmpty = Ui::mutedLabel(tr("Ничего не найдено"), m_hadithPage);
+    m_bookEmpty->setAlignment(Qt::AlignCenter);
+    m_bookEmpty->setVisible(false);
+    layout->addWidget(m_bookEmpty, 1);
 
     m_bookCount = Ui::mutedLabel({}, m_hadithPage);
     m_bookCount->setFont(Ui::scaledFont(m_bookCount->font(), 0.85));
@@ -230,7 +460,7 @@ void Sidebar::buildHadithPage() {
                 if (m_updating || !current) {
                     return;
                 }
-                const QString id = current->data(Qt::UserRole).toString();
+                const QString id = current->data(IdRole).toString();
                 if (!id.isEmpty()) {
                     emit collectionActivated(id);
                 }
@@ -246,8 +476,6 @@ void Sidebar::refreshSuraList() {
 
     const int mode = m_nameMode->currentIndex();
     const bool arabic = mode == 2;
-    const QFont itemFont = arabic ? Ui::arabicFont(1.10) : QApplication::font();
-    const int rowHeight = QFontMetrics(itemFont).height() + 2 * Ui::Metrics::smallSpacing();
     const QJsonArray metas = m_data.quranMeta();
     for (const QJsonValue &value : metas) {
         const QJsonObject sura = value.toObject();
@@ -255,26 +483,29 @@ void Sidebar::refreshSuraList() {
         const QString ru = valueOr(sura, "ru_name");
         const QString translit = valueOr(sura, "tr_name");
         const QString ar = valueOr(sura, "ar_name");
-        const QString name = arabic ? (ar.isEmpty() ? ru : ar) : (mode == 1 ? translit : ru);
+        const QString name = arabic
+                                 ? (ar.isEmpty() ? ru : ar)
+                                 : (mode == 1 ? (translit.isEmpty() ? ru : translit) : ru);
         const int ayats = sura.value(QStringLiteral("ayats")).toInt();
 
-        auto *item = new QListWidgetItem(
-            QStringLiteral("%1 · %2 · %3")
-                .arg(Ui::Text::number(number), name, Ui::Text::number(ayats)),
-            m_suraList);
-        item->setData(Qt::UserRole, number);
-        item->setData(Qt::UserRole + 1,
+        auto *item = new QListWidgetItem(name, m_suraList);
+        item->setData(IdRole, number);
+        item->setData(NameRole, name);
+        item->setData(CountRole, Ui::Text::number(ayats));
+        item->setData(ArabicRole, arabic);
+        item->setData(SearchRole,
                       QStringLiteral("%1 %2 %3 %4 %5")
                           .arg(number)
                           .arg(ru, translit, ar, valueOr(sura, "type")));
-        item->setToolTip(tr("%1 · сура %2 · %3 аятов")
+        item->setToolTip(tr("%1 · сура %2 · %3 %4")
                              .arg(name)
                              .arg(number)
-                             .arg(ayats));
-        item->setFont(itemFont);
-        item->setSizeHint(QSize(0, rowHeight));
-        item->setTextAlignment(arabic ? (Qt::AlignRight | Qt::AlignVCenter)
-                                      : (Qt::AlignLeft | Qt::AlignVCenter));
+                             .arg(ayats)
+                             .arg(Ui::Text::plural(ayats, tr("аят"), tr("аята"),
+                                                   tr("аятов"))));
+    }
+    if (m_suraList->count() > 0) {
+        m_suraList->setCurrentRow(0);
     }
     m_updating = false;
     filterSuras();
@@ -287,8 +518,6 @@ void Sidebar::refreshBookList() {
 
     const QJsonArray collections =
         m_data.hadithMeta().value(QStringLiteral("collections")).toArray();
-    const int rowHeight = 2 * QFontMetrics(QApplication::font()).lineSpacing()
-                          + 2 * Ui::Metrics::smallSpacing();
     for (const QJsonValue &value : collections) {
         const QJsonObject collection = value.toObject();
         const QString id = valueOr(collection, "id");
@@ -297,24 +526,26 @@ void Sidebar::refreshBookList() {
         const int count = collection.value(QStringLiteral("hadiths_count")).toInt();
         const bool hasRussian = collection.value(QStringLiteral("has_russian")).toBool();
 
-        auto *item = new QListWidgetItem(
-            QStringLiteral("%1\n%2 · %3 %4")
-                .arg(name, author)
-                .arg(count)
-                .arg(Ui::Text::plural(count, tr("хадис"), tr("хадиса"),
-                                      tr("хадисов"))),
-            m_bookList);
-        item->setSizeHint(QSize(0, rowHeight));
-        item->setData(Qt::UserRole, id);
-        item->setData(Qt::UserRole + 1,
+        auto *item = new QListWidgetItem(name, m_bookList);
+        item->setData(IdRole, id);
+        item->setData(NameRole, name);
+        item->setData(CountRole, Ui::Text::number(count));
+        item->setData(SubtitleRole,
+                      QStringLiteral("%1 · %2")
+                          .arg(author, hasRussian ? tr("арабский и русский")
+                                                  : tr("арабский текст")));
+        item->setData(SearchRole,
                       QStringLiteral("%1 %2 %3 %4 %5")
                           .arg(id, name, author, valueOr(collection, "name_en"),
                                valueOr(collection, "name_ar")));
-        item->setToolTip(tr("%1\n%2\n%3 хадисов · %4")
+        item->setToolTip(tr("%1\n%2\n%3 · %4")
                              .arg(name, author)
-                             .arg(count)
+                             .arg(Ui::Text::number(count))
                              .arg(hasRussian ? tr("арабский и русский")
                                              : tr("арабский текст")));
+    }
+    if (m_bookList->count() > 0) {
+        m_bookList->setCurrentRow(0);
     }
     m_updating = false;
     filterBooks();
@@ -322,36 +553,66 @@ void Sidebar::refreshBookList() {
 
 void Sidebar::filterSuras() {
     const QString query = m_suraSearch->text().trimmed();
+    const int selected = m_suraList->currentItem()
+                             ? m_suraList->currentItem()->data(IdRole).toInt()
+                             : 0;
+    const QSignalBlocker blocker(m_suraList);
+    m_updating = true;
     int visible = 0;
     for (int row = 0; row < m_suraList->count(); ++row) {
         QListWidgetItem *item = m_suraList->item(row);
         const bool match = query.isEmpty()
-                           || item->data(Qt::UserRole + 1)
+                           || item->data(SearchRole)
                                   .toString()
                                   .contains(query, Qt::CaseInsensitive);
         item->setHidden(!match);
         visible += match ? 1 : 0;
     }
-    m_suraCount->setText(query.isEmpty()
-                             ? tr("%1 сур").arg(m_suraList->count())
-                             : tr("%1 из %2").arg(visible).arg(m_suraList->count()));
+    m_updating = false;
+    m_suraList->setVisible(visible > 0);
+    m_suraEmpty->setVisible(visible == 0);
+    if (selected > 0) {
+        setActiveSura(selected);
+    }
+    m_suraCount->setText(
+        query.isEmpty()
+            ? tr("%1 %2").arg(Ui::Text::number(m_suraList->count()))
+                  .arg(Ui::Text::plural(m_suraList->count(), tr("сура"), tr("суры"),
+                                        tr("сур")))
+            : tr("%1 из %2").arg(Ui::Text::number(visible))
+                  .arg(Ui::Text::number(m_suraList->count())));
 }
 
 void Sidebar::filterBooks() {
     const QString query = m_bookSearch->text().trimmed();
+    const QString selected = m_bookList->currentItem()
+                                 ? m_bookList->currentItem()->data(IdRole).toString()
+                                 : QString();
+    const QSignalBlocker blocker(m_bookList);
+    m_updating = true;
     int visible = 0;
     for (int row = 0; row < m_bookList->count(); ++row) {
         QListWidgetItem *item = m_bookList->item(row);
         const bool match = query.isEmpty()
-                           || item->data(Qt::UserRole + 1)
+                           || item->data(SearchRole)
                                   .toString()
                                   .contains(query, Qt::CaseInsensitive);
         item->setHidden(!match);
         visible += match ? 1 : 0;
     }
-    m_bookCount->setText(query.isEmpty()
-                             ? tr("%1 сборников").arg(m_bookList->count())
-                             : tr("%1 из %2").arg(visible).arg(m_bookList->count()));
+    m_updating = false;
+    m_bookList->setVisible(visible > 0);
+    m_bookEmpty->setVisible(visible == 0);
+    if (!selected.isEmpty()) {
+        setActiveCollection(selected);
+    }
+    m_bookCount->setText(
+        query.isEmpty()
+            ? tr("%1 %2").arg(Ui::Text::number(m_bookList->count()))
+                  .arg(Ui::Text::plural(m_bookList->count(), tr("сборник"),
+                                        tr("сборника"), tr("сборников")))
+            : tr("%1 из %2").arg(Ui::Text::number(visible))
+                  .arg(Ui::Text::number(m_bookList->count())));
 }
 
 void Sidebar::setSection(Section section) {
@@ -361,11 +622,10 @@ void Sidebar::setSection(Section section) {
 
 void Sidebar::selectNavItem(Section section) {
     m_updating = true;
-    const int target = static_cast<int>(section);
+    const QString target = QString::number(static_cast<int>(section));
     for (int row = 0; row < m_nav->count(); ++row) {
         QListWidgetItem *item = m_nav->item(row);
-        if (item->data(Qt::UserRole).toInt() == target
-            && item->data(Qt::UserRole).isValid()) {
+        if (item->data(IdRole).toString() == target) {
             m_nav->setCurrentItem(item);
             break;
         }
@@ -387,7 +647,7 @@ void Sidebar::setActiveSura(int number) {
     m_updating = true;
     for (int row = 0; row < m_suraList->count(); ++row) {
         QListWidgetItem *item = m_suraList->item(row);
-        if (item->data(Qt::UserRole).toInt() == number) {
+        if (item->data(IdRole).toInt() == number) {
             m_suraList->setCurrentItem(item);
             m_suraList->scrollToItem(item, QAbstractItemView::PositionAtCenter);
             break;
@@ -400,7 +660,7 @@ void Sidebar::setActiveCollection(const QString &id) {
     m_updating = true;
     for (int row = 0; row < m_bookList->count(); ++row) {
         QListWidgetItem *item = m_bookList->item(row);
-        if (item->data(Qt::UserRole).toString() == id) {
+        if (item->data(IdRole).toString() == id) {
             m_bookList->setCurrentItem(item);
             m_bookList->scrollToItem(item, QAbstractItemView::PositionAtCenter);
             break;

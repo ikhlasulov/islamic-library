@@ -1,16 +1,23 @@
 #pragma once
 
+#include <QFrame>
 #include <QString>
 #include <QStringList>
 #include <QVector>
 #include <QWidget>
 
+class QBoxLayout;
+class QKeyEvent;
 class QLabel;
-class QProgressBar;
 class QPushButton;
+class QScrollArea;
 class QStackedWidget;
-class QTextBrowser;
 class QVBoxLayout;
+class QResizeEvent;
+
+namespace Ui {
+class ProgressBar;
+}
 
 struct NamazMessage {
     int type = 1;
@@ -41,11 +48,15 @@ public:
 signals:
     void done();
 
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
+
 private:
     void updateView();
     void buildIllustrations();
     void clearIllustrations();
-    QString stepHtml(const NamazStep &step) const;
+    void rebuildText(const NamazStep &step);
 
     QVector<NamazStep> m_steps;
     QString m_title;
@@ -57,12 +68,15 @@ private:
 
     QLabel *m_titleLabel = nullptr;
     QLabel *m_counter = nullptr;
-    QProgressBar *m_progress = nullptr;
+    Ui::ProgressBar *m_progress = nullptr;
     QStackedWidget *m_stack = nullptr;
     QWidget *m_stepPage = nullptr;
-    QWidget *m_imagePanel = nullptr;
+    QFrame *m_imagePanel = nullptr;
+    QBoxLayout *m_stepLayout = nullptr;
     QVBoxLayout *m_imageHost = nullptr;
-    QTextBrowser *m_text = nullptr;
+    QScrollArea *m_textScroll = nullptr;
+    QWidget *m_textHost = nullptr;
+    QVBoxLayout *m_textLayout = nullptr;
     QLabel *m_finishLabel = nullptr;
     QPushButton *m_back = nullptr;
     QPushButton *m_next = nullptr;
