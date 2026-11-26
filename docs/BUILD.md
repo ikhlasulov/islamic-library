@@ -10,11 +10,11 @@ cmake --build ui/build -j"$(nproc)"
 ```
 
 Требования: CMake 3.21+, Ninja, Qt 6.5+ (Widgets), Rust 1.85+.
-В этом окружении инструменты находятся в контейнере `container`:
+
+Если инструменты находятся в контейнере Toolbox, укажите его имя:
 
 ```bash
-toolbox run -c container -- cmake -S ui -B ui/build -G Ninja -DCMAKE_BUILD_TYPE=Release
-toolbox run -c container -- cmake --build ui/build -j"$(nproc)"
+TOOLBOX=<container> ./scripts/build.sh
 ```
 
 # Установка в домашний каталог
@@ -25,7 +25,7 @@ toolbox run -c container -- cmake --build ui/build -j"$(nproc)"
 
 Скрипт собирает проект и устанавливает его в `~/.local`:
 `~/.local/bin/islamic-library`, `~/.local/share/islamic-library/data`,
-ярлык и иконки. Данные (77 МБ JSON) ставятся отдельно от бинарника.
+ярлык и иконки. Данные (около 78 МБ JSON) ставятся отдельно от бинарника.
 
 # Данные
 

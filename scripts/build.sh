@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build the native application.  If CMake is not installed on the host, the
-# same commands are run inside the development toolbox container.
+# Build the native application.  If CMake is not installed on the host, set
+# TOOLBOX to the name of a Toolbox container that provides the build tools.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -8,8 +8,11 @@ cd "$ROOT"
 run() {
     if command -v cmake >/dev/null 2>&1; then
         "$@"
+    elif [ -n "${TOOLBOX:-}" ]; then
+        toolbox run -c "$TOOLBOX" -- "$@"
     else
-        toolbox run -c "${TOOLBOX:-container}" -- "$@"
+        echo "cmake not found; install CMake, Ninja and Qt 6 or set TOOLBOX to a Toolbox container" >&2
+        exit 1
     fi
 }
 

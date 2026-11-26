@@ -4,7 +4,7 @@
 crates/core        Rust-ядро и C ABI
 ui/src             Qt 6 Widgets
 ui/tests           Qt Test
-assets/data        JSON-тексты (77 МБ), внешние по отношению к бинарнику
+assets/data        JSON-тексты (около 78 МБ), внешние по отношению к бинарнику
 assets/images      иллюстрации намаза (встроены в Qt-ресурсы)
 packaging          desktop, AppStream, иконки
 ```

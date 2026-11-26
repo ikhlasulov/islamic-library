@@ -8,8 +8,11 @@ cd "$ROOT"
 run() {
     if command -v cmake >/dev/null 2>&1; then
         "$@"
+    elif [ -n "${TOOLBOX:-}" ]; then
+        toolbox run -c "$TOOLBOX" -- "$@"
     else
-        toolbox run -c "${TOOLBOX:-container}" -- "$@"
+        echo "cmake not found; install CMake, Ninja and Qt 6 or set TOOLBOX to a Toolbox container" >&2
+        exit 1
     fi
 }
 run cmake --install ui/build --prefix "$HOME/.local"
