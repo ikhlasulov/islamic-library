@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Islamic Library
+Name[ru]=Исламская библиотека
+GenericName=Islamic Library
+GenericName[ru]=Исламская библиотека
+Comment=Quran with translations and tafsir, hadith collections and prayer lessons
+Comment[ru]=Коран с переводами и тафсиром, сборники хадисов и обучение намазу
+Exec=islamic-library
+Icon=io.github.ikhlasulov.IslamicLibrary
+Terminal=false
+Categories=Education;
+Keywords=quran;koran;hadith;hadiths;namaz;islam;tafsir;sura;ayat;
+StartupWMClass=islamic-library
+StartupNotify=true

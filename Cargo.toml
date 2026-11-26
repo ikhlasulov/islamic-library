@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = ["crates/core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+authors = ["Ikhlasulov"]
+repository = "https://github.com/ikhlasulov/islamic-library"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

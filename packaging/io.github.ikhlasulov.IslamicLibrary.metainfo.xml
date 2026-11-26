@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.ikhlasulov.IslamicLibrary</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>Islamic Library</name>
+  <name xml:lang="ru">Исламская библиотека</name>
+  <summary>Quran, hadith collections and prayer lessons</summary>
+  <summary xml:lang="ru">Коран, сборники хадисов и обучение намазу</summary>
+
+  <description>
+    <p>An offline library for reading the Quran with four translations and
+    tafsir, browsing nine hadith collections in Arabic and Russian, and
+    learning the prayer step by step, including wudu and prayer positions.</p>
+    <p xml:lang="ru">Офлайн-библиотека: Коран с четырьмя переводами и тафсиром,
+    девять сборников хадисов на арабском и русском, пошаговое обучение намазу,
+    омовение и галерея поз. Все данные хранятся локально; сеть не нужна.</p>
+  </description>
+
+  <launchable type="desktop-id">io.github.ikhlasulov.IslamicLibrary.desktop</launchable>
+  <provides>
+    <binary>islamic-library</binary>
+  </provides>
+
+  <categories>
+    <category>Education</category>
+  </categories>
+
+  <keywords>
+    <keyword>quran</keyword>
+    <keyword>hadith</keyword>
+    <keyword>namaz</keyword>
+    <keyword>islam</keyword>
+    <keyword>tafsir</keyword>
+  </keywords>
+
+  <developer id="io.github.ikhlasulov">
+    <name>Ikhlasulov</name>
+  </developer>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="0.1.0" date="2026-11-27">
+      <description>
+        <p>First public preview: Quran, hadith collections and prayer lessons
+        in a native Rust and Qt 6 application.</p>
+      </description>
+    </release>
+  </releases>
+</component>
