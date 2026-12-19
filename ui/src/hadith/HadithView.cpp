@@ -504,7 +504,7 @@ void HadithView::showOverview() {
 }
 
 void HadithView::showChapter(int id) {
-    if (m_rows.isEmpty()) {
+    if (m_id.isEmpty()) {
         return;
     }
     openChapter(id);
