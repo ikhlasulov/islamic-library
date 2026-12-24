@@ -338,7 +338,6 @@ Layout computeAyatLayout(const QStyleOptionViewItem &option,
 Layout computeHadithLayout(const QStyleOptionViewItem &option,
                            const QModelIndex &index, int width,
                            const ReaderOptions &options) {
-    Q_UNUSED(options);
     Layout layout;
     const QPalette &palette = option.palette;
     const int cardWidth = qMin(1120, qMax(280, width - 2 * OuterMargin));
@@ -359,7 +358,7 @@ Layout computeHadithLayout(const QStyleOptionViewItem &option,
     const qreal base = basePointSize();
     QString html;
     const QString arabic = index.data(ArabicRole).toString();
-    if (!arabic.trimmed().isEmpty()) {
+    if (options.showArabic && !arabic.trimmed().isEmpty()) {
         html += QStringLiteral("<p align=\"right\" "
                                "style=\"margin:0 0 10px 0;\">"
                                "<span style=\"font-family:'%1'; font-size:%2pt;\">%3"
@@ -368,10 +367,11 @@ Layout computeHadithLayout(const QStyleOptionViewItem &option,
                          configPt(base * 1.55), htmlMultiline(arabic));
     }
     const QString translation = index.data(TranslationRole).toString();
-    if (!translation.trimmed().isEmpty()) {
+    if (options.showTranslation && !translation.trimmed().isEmpty()) {
         html += translationHtml(translation, normalHex(palette), base, false);
     }
-    if (html.trimmed().isEmpty()) {
+    if (html.trimmed().isEmpty() && arabic.trimmed().isEmpty()
+        && translation.trimmed().isEmpty()) {
         html = QStringLiteral("<p style=\"margin:0; color:%1; font-size:%2pt; "
                               "font-style:italic;\">%3</p>")
                    .arg(mutedHex(palette), configPt(base * 0.95),
