@@ -14,14 +14,14 @@
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.85-000000?logo=rust" alt="Rust"/></a>
   <a href="https://www.qt.io/"><img src="https://img.shields.io/badge/Qt-6-41CD52?logo=qt&amp;logoColor=white" alt="Qt 6"/></a>
   <a href="https://www.linux.org/"><img src="https://img.shields.io/badge/Platform-Linux-FCC624?logo=linux&amp;logoColor=black" alt="Linux"/></a>
-  <img src="https://img.shields.io/badge/version-0.2.1-orange" alt="Version 0.2.1"/>
+  <img src="https://img.shields.io/badge/version-0.2.2-orange" alt="Version 0.2.2"/>
 </p>
 
 <p align="center">
   <a href="README.md">English</a> · <a href="README.ru.md">Русский</a>
 </p>
 
-> **Preview (0.2.1).** The reading workflows and the native interface work.
+> **Preview (0.2.2).** The reading workflows and the native interface work.
 > Expect smaller rough edges and breaking changes before 1.0.0. The UI is
 > currently in Russian; localisation is planned.
 
