@@ -239,8 +239,9 @@ QString mainBodyHtml(const QModelIndex &index, const ReaderOptions &options,
     if (options.showTranslation && !tafsir) {
         const QString translation = index.data(TranslationRole).toString();
         if (!translation.trimmed().isEmpty()) {
-            html += translationHtml(translation, normalHex(palette), base,
-                                    false);
+            html += translationHtml(
+                translation, normalHex(palette),
+                base * (options.bigWords ? 1.2 : 1.0), false);
         }
     }
 
