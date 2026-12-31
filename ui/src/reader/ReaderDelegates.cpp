@@ -316,8 +316,7 @@ Layout computeAyatLayout(const QStyleOptionViewItem &option,
     const bool inlineHints = index.data(InlineHintsRole).toBool();
     const QStringList hints = index.data(HintsRole).toStringList();
     const bool expandedHints = index.data(ExpandedHintsRole).toBool();
-    if (!hints.isEmpty() && !(inlineHints && options.showHints)
-        && (inlineHints || options.showHints)) {
+    if (!hints.isEmpty() && options.showHints && !inlineHints) {
         const QRect toggle(left, y, contentWidth, ActionHeight);
         layout.hits.append({toggle, Action::ToggleHints});
         y += ActionHeight + BlockGap;
